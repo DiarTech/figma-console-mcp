@@ -62,6 +62,10 @@ export const GET_PROTOTYPE_SCHEMA = z.object({
 	page: z.string().max(500).optional().describe("Page id or name. Default: the current page."),
 	frame: REF.optional().describe("Only links whose hotspot is inside this top-level frame (id or name)."),
 	limit: z.number().int().min(1).max(2000).optional().describe("Links to list (default 300)."),
+	insideInstances: z
+		.boolean()
+		.optional()
+		.describe("Default true: also links on layers inside instances (where prototype hotspots usually are when screens are instances). false skips instance insides: several times faster on big pages."),
 	fileKey: z.string().optional(),
 });
 
@@ -209,7 +213,7 @@ return {
 }
 
 export function buildGetPrototypeCode(args: z.infer<typeof GET_PROTOTYPE_SCHEMA>): string {
-	const params = { page: args.page ?? null, frame: args.frame ?? null, limit: args.limit ?? 300 };
+	const params = { page: args.page ?? null, frame: args.frame ?? null, limit: args.limit ?? 300, insideInstances: args.insideInstances ?? true, budgetMs: 50_000 };
 	return `
 const P = ${sandboxSafeJson(JSON.stringify(params))};
 ${RESOLVE_JS}
@@ -233,11 +237,15 @@ async function nameOf(id) {
 const links = [];
 let total = 0;
 const stack = [root];
-let visited = 0;
+let visited = 0, timedOut = false;
+const t0 = Date.now();
 while (stack.length) {
 	const n = stack.pop();
-	if (++visited % 300 === 0) await new Promise((r) => setTimeout(r, 0));
-	if ("children" in n) for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]);
+	if (++visited % 300 === 0) {
+		await new Promise((r) => setTimeout(r, 0));
+		if (Date.now() - t0 > P.budgetMs) { timedOut = true; break; }
+	}
+	if ("children" in n && (P.insideInstances || n.type !== "INSTANCE" || n === root)) for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]);
 	const rs = n.reactions;
 	if (!rs || !rs.length) continue;
 	for (const r of rs) {
@@ -258,7 +266,9 @@ while (stack.length) {
 }
 const flows = [];
 for (const f of page.flowStartingPoints || []) flows.push({ name: f.name, startId: f.nodeId, start: await nameOf(f.nodeId) });
-return { page: page.name, links, total, truncated: total > links.length, flows };
+const out = { page: page.name, links, total, truncated: timedOut || total > links.length, layersScanned: visited, seconds: Math.round((Date.now() - t0) / 100) / 10, flows };
+if (timedOut) out.note = "Stopped at the time limit; links found so far are listed. Narrow it with frame, or pass insideInstances: false.";
+return out;
 `;
 }
 
