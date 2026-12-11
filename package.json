@@ -64,6 +64,7 @@
 		"@modelcontextprotocol/ext-apps": "^2.0.4",
 		"@modelcontextprotocol/node": "^2.1.2",
 		"@modelcontextprotocol/server": "^2.4.0",
+		"acorn": "^8.19.2",
 		"axe-core": "^4.11.2",
 		"jsdom": "^29.0.1",
 		"pino": "^9.5.0",

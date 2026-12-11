@@ -1,3 +1,4 @@
+import { guardExecuteCode, screenshotTarget } from "./execute-guard.js";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createChildLogger } from "./logger.js";
@@ -286,7 +287,9 @@ export function registerWriteTools(
 - Check resultAnalysis.warning for silent failures (empty or null results).
 - Before creating, screenshot the page and pick clear space; build inside a named Section or Frame, never overlapping existing work. Screenshot after.
 - Reuse an existing page with the same name instead of creating another. On failure, remove partial artifacts (node.remove()) before retrying.
-- fileKey runs it in another open file without changing the active one (Local Mode).`,
+- fileKey runs it in another open file without changing the active one (Local Mode).
+- Big files: loops get a tick that keeps Figma responsive and stops the script at its timeout (guard). Helpers that yield on their own: await H.walk(root, n => …), await H.find(root, pred, {limit}), await H.page(name), await H.setText(textNode, 'text'), await H.loadFonts(textNode). One blocking call (figma.root.findAll) still freezes Figma until it ends: prefer figma_query or H.find.
+- screenshot: true returns an image of the result (parentId, or the id the script returns) in the same call.`,
 			inputSchema: z.object({
 				code: z
 					.string()
@@ -312,14 +315,32 @@ export function registerWriteTools(
 					.describe(
 						"Page, section or frame id. Nodes the script leaves at the top level of the open page are moved here when it ends (placement.moved lists them).",
 					),
+				screenshot: z
+					.union([z.boolean(), z.string()])
+					.optional()
+					.describe(
+						"After a successful run, capture an image: a node id, or true for parentId / the id the script returns (id, nodeId, created[0].id).",
+					),
+				screenshotScale: z.number().min(0.5).max(4).optional().describe("Screenshot scale (default 1)."),
+				guard: z
+					.boolean()
+					.optional()
+					.describe("Default true: add loop ticks (yield + stop at timeout) and the H helpers. false sends the code exactly as written."),
 			}),
 		},
-		async ({ code, timeout, fileKey, parentId }) => {
+		async ({ code, timeout, fileKey, parentId, screenshot, screenshotScale, guard }) => {
+			const limit = Math.min(timeout, 300000);
+			const guarded = guard === false ? null : guardExecuteCode(code, limit);
+			const guardInfo =
+				guarded && (guarded.loops || guarded.warnings.length)
+					? { loops: guarded.loops, ...(guarded.warnings.length ? { warnings: guarded.warnings } : {}) }
+					: undefined;
 			try {
 				const connector = await getDesktopConnector();
+				const sent = guarded ? guarded.code : code;
 				const result = await connector.executeCodeViaUI(
-					parentId ? wrapWithParent(code, parentId) : code,
-					Math.min(timeout, 300000),
+					parentId ? wrapWithParent(sent, parentId) : sent,
+					limit,
 					fileKey,
 				);
 
@@ -340,6 +361,24 @@ export function registerWriteTools(
 					resultAnalysis = analyzeExecuteResult(scriptResult);
 				}
 
+				// Optional screenshot of the result, in the same call.
+				let image: { data: string; mimeType: string } | undefined;
+				let screenshotNote: string | undefined;
+				if (screenshot && result.success) {
+					const target = typeof screenshot === "string" ? screenshot : screenshotTarget(scriptResult, parentId);
+					if (!target) screenshotNote = "No node to capture: return { id } from the script or pass screenshot: '<nodeId>'.";
+					else {
+						try {
+							const shot = await connector.captureScreenshot(target, { format: "PNG", scale: screenshotScale ?? 1 });
+							const img = shot?.image?.base64 ? shot.image : shot?.base64 ? shot : shot?.image?.image?.base64 ? shot.image.image : null;
+							if (img) image = { data: img.base64, mimeType: "image/png" };
+							else screenshotNote = `Screenshot of ${target} failed: ${shot?.error ?? "no image returned"}`;
+						} catch (e) {
+							screenshotNote = `Screenshot of ${target} failed: ${e instanceof Error ? e.message : String(e)}`;
+						}
+					}
+				}
+
 				return {
 					content: [
 						{
@@ -350,10 +389,13 @@ export function registerWriteTools(
 								error: result.error,
 								resultAnalysis,
 								...(placement ? { placement } : {}),
+								...(guardInfo ? { guard: guardInfo } : {}),
+								...(screenshotNote ? { screenshot: screenshotNote } : {}),
 								fileContext: result.fileContext,
 								timestamp: Date.now(),
 							}),
 						},
+						...(image ? [{ type: "image" as const, data: image.data, mimeType: image.mimeType }] : []),
 					],
 				};
 			} catch (error) {
@@ -364,6 +406,7 @@ export function registerWriteTools(
 				const errorMessage =
 					error instanceof Error ? error.message : String(error);
 				const busy = /timed out|still busy/.test(errorMessage);
+				const stopped = /Stopped after \d+s/.test(errorMessage);
 				return {
 					content: [
 						{
@@ -371,7 +414,12 @@ export function registerWriteTools(
 							text: JSON.stringify({
 								error: errorMessage,
 								message: "Failed to execute code in Figma plugin context",
-								hint: busy
+								...(guardInfo ? { guard: guardInfo } : {}),
+								hint: stopped
+									? "The guard stopped the script at its timeout so Figma stays usable. Split the work with figma_run_job, walk with H.walk/H.find, or raise timeout."
+									: busy && guarded?.loops
+										? "The script's loops stop themselves at the timeout and Figma gets a turn while they run, so it should come back shortly. A single blocking call (figma.root.findAll, loadAllPagesAsync) can't be interrupted: replace it with figma_query or H.find."
+										: busy
 									? "Figma can't stop a running script. Wait for it to finish (or close and reopen the Desktop Bridge plugin), then retry. For long scripts, pass a larger timeout (up to 300000 ms) or split the work into smaller calls."
 									: "Make sure the Desktop Bridge plugin is running in Figma",
 							}),

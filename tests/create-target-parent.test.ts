@@ -14,6 +14,7 @@
  * The scripts are run for real against a small scene graph that follows the
  * API's rule: created and cloned nodes start on the current page.
  */
+import { guardExecuteCode } from "../src/core/execute-guard";
 import { SANDBOX_REJECTED_SOURCE } from "../src/core/html-import/sandbox-source";
 import { CLONE_NODE_BODY, analyzeExecuteResult, registerWriteTools, wrapWithParent } from "../src/core/write-tools";
 
@@ -238,7 +239,8 @@ describe("tools", () => {
 		const envelope = { __figmaConsolePlacement: { parentId: "0:2", parentName: "My screens", parentType: "PAGE", fromPage: "Other", moved: ["9:1"], notMoved: [] }, result: [] };
 		const { tools, connector } = setup({ success: true, result: envelope, resultAnalysis: { type: "object", warning: null }, fileContext: { fileName: "F", fileKey: "k" } });
 		const out = parse(await tools.figma_execute.handler({ code: "return [];", timeout: 5000, parentId: "0:2" }));
-		expect((connector.executeCodeViaUI.mock.calls[0] as any[])[0]).toBe(wrapWithParent("return [];", "0:2"));
+		// The guard (loop ticks + H helpers) goes in first, then the parent wrapper.
+		expect((connector.executeCodeViaUI.mock.calls[0] as any[])[0]).toBe(wrapWithParent(guardExecuteCode("return [];", 5000).code, "0:2"));
 		expect(out.result).toEqual([]);
 		expect(out.placement).toEqual({ parentId: "0:2", parentName: "My screens", parentType: "PAGE", fromPage: "Other", moved: ["9:1"] });
 		// The analysis is of the script's own result, not of the envelope.
@@ -246,6 +248,11 @@ describe("tools", () => {
 
 		connector.executeCodeViaUI.mockClear();
 		await tools.figma_execute.handler({ code: "return 1;", timeout: 5000 });
+		expect((connector.executeCodeViaUI.mock.calls[0] as any[])[0]).toBe(guardExecuteCode("return 1;", 5000).code);
+
+		// guard: false sends the code exactly as written.
+		connector.executeCodeViaUI.mockClear();
+		await tools.figma_execute.handler({ code: "return 1;", timeout: 5000, guard: false });
 		expect((connector.executeCodeViaUI.mock.calls[0] as any[])[0]).toBe("return 1;");
 	});
 
