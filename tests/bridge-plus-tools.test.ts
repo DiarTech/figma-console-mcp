@@ -1,3 +1,4 @@
+import { buildCloneCode, buildLayoutCode, buildRenameCode } from "../src/core/batch-edit-tools";
 import { buildBindCode } from "../src/core/bind-tools";
 import { buildConnectPrototypeCode, buildGetPrototypeCode } from "../src/core/prototype-tools";
 import { buildQueryCode } from "../src/core/query-tools";
@@ -272,5 +273,95 @@ describe("figma_bind", () => {
 		const s = setup();
 		const res = await exec(buildBindCode({ bindings: [{ nodeIds: [s.plain.id], padding: "space/md" }] }), s.figma);
 		expect(res.error).toContain("has no auto layout");
+	});
+});
+
+// --- batch edits ---------------------------------------------------------------
+
+describe("figma_rename_bulk", () => {
+	it("renames by rule, reports old and new names, skips instance insides", async () => {
+		const inner = node("FRAME", "Card / old");
+		const inst = node("INSTANCE", "Card / old instance", {}, [inner]);
+		const a = node("FRAME", "Card / old");
+		const b = node("TEXT", "Title");
+		const page = node("PAGE", "P", {}, [a, b, inst]);
+		const figma = makeFigma([page]);
+		const res = await exec(buildRenameCode({ rules: [{ find: "old", replace: "new" }] }), figma);
+		expect(res.renamed).toBe(2);
+		expect(a.name).toBe("Card / new");
+		expect(inst.name).toBe("Card / new instance");
+		expect(inner.name).toBe("Card / old");
+		expect(res.sample[0]).toEqual({ id: a.id, from: "Card / old", to: "Card / new" });
+	});
+
+	it("dry run changes nothing; regex groups and $ in plain text work", async () => {
+		const a = node("FRAME", "btn-primary");
+		const b = node("FRAME", "price");
+		const figma = makeFigma([node("PAGE", "P", {}, [a, b])]);
+		const dry = await exec(buildRenameCode({ rules: [{ find: "btn-(\\w+)", replace: "Button/$1" }], regex: true, dryRun: true }), figma);
+		expect(dry.renamed).toBe(1);
+		expect(a.name).toBe("btn-primary");
+		await exec(buildRenameCode({ rules: [{ find: "btn-(\\w+)", replace: "Button/$1" }], regex: true }), figma);
+		expect(a.name).toBe("Button/primary");
+		await exec(buildRenameCode({ rules: [{ find: "price", replace: "$price" }] }), figma);
+		expect(b.name).toBe("$price");
+	});
+});
+
+describe("figma_set_layout_batch", () => {
+	it("checks everything first and changes nothing on a problem", async () => {
+		const child = node("FRAME", "Child", { layoutMode: "NONE" });
+		const parent = node("FRAME", "Parent", { layoutMode: "NONE" }, [child]);
+		const figma = makeFigma([node("PAGE", "P", {}, [parent])]);
+		const res = await exec(buildLayoutCode({ items: [{ nodeIds: [parent.id], gap: 8 }, { nodeIds: [child.id], sizingH: "FILL" }] }), figma);
+		expect(res.error).toMatch(/Nothing was changed/);
+		expect(res.error).toMatch(/need auto-layout/);
+		expect(res.error).toMatch(/FILL needs an auto-layout parent/);
+		expect(parent.itemSpacing).toBeUndefined();
+	});
+
+	it("applies mode, gap, padding and sizing", async () => {
+		const child = node("FRAME", "Child", { layoutMode: "NONE", width: 10, height: 10 });
+		const parent = node("FRAME", "Parent", { layoutMode: "NONE", width: 100, height: 50 }, [child]);
+		parent.resize = (w: number, h: number) => Object.assign(parent, { width: w, height: h });
+		const figma = makeFigma([node("PAGE", "P", {}, [parent])]);
+		const res = await exec(
+			buildLayoutCode({ items: [{ nodeIds: [parent.id], mode: "VERTICAL", gap: 12, padding: [1, 2, 3, 4], width: 390, align: "CENTER" }] }),
+			figma,
+		);
+		expect(res).toEqual({ changed: 1 });
+		expect(parent).toMatchObject({ layoutMode: "VERTICAL", itemSpacing: 12, paddingTop: 1, paddingRight: 2, paddingBottom: 3, paddingLeft: 4, width: 390, primaryAxisAlignItems: "CENTER" });
+		const res2 = await exec(buildLayoutCode({ items: [{ nodeIds: [child.id], sizingH: "FILL" }] }), figma);
+		expect(res2).toEqual({ changed: 1 });
+		expect(child.layoutSizingHorizontal).toBe("FILL");
+	});
+});
+
+describe("figma_clone_frame", () => {
+	it("makes copies with width and variable modes, placed in a row", async () => {
+		const page = node("PAGE", "P", {}, []);
+		const src = node("FRAME", "Home", { x: 0, y: 0, width: 1440, height: 900 });
+		src.parent = page;
+		page.children.push(src);
+		src.clone = () => {
+			const c: any = node("FRAME", src.name, { x: src.x, y: src.y, width: src.width, height: src.height, parent: page });
+			page.children.push(c);
+			c.resize = (w: number, h: number) => Object.assign(c, { width: w, height: h });
+			c.modes = {};
+			c.setExplicitVariableModeForCollection = (col: any, modeId: string) => (c.modes[col.name] = modeId);
+			return c;
+		};
+		src.resize = () => {};
+		const theme = { id: "c1", name: "Theme", modes: [{ modeId: "m1", name: "Light" }, { modeId: "m2", name: "Dark" }] };
+		const figma = makeFigma([page], { variables: { getLocalVariableCollectionsAsync: async () => [theme] } });
+		const bad = await exec(buildCloneCode({ nodeId: src.id, copies: [{ modes: { Theme: "Dim" } }] }), figma);
+		expect(bad.error).toMatch(/mode 'Dim' not in Theme \(Light, Dark\)/);
+		expect(page.children).toHaveLength(1);
+		const res = await exec(buildCloneCode({ nodeId: src.id, copies: [{ width: 390 }, { modes: { Theme: "Dark" } }] }), figma);
+		expect(res.created.map((c: any) => [c.name, c.x, c.w])).toEqual([
+			["Home / 390", 1520, 390],
+			["Home / Dark", 1990, 1440],
+		]);
+		expect(page.children[2].modes).toEqual({ Theme: "m2" });
 	});
 });

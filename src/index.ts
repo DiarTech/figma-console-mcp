@@ -66,6 +66,7 @@ import { registerPrototypeTools } from "./core/prototype-tools.js";
 import { registerQueryTool } from "./core/query-tools.js";
 import { registerRunJobTool } from "./core/run-job-tools.js";
 import { registerBindTool } from "./core/bind-tools.js";
+import { registerBatchEditTools } from "./core/batch-edit-tools.js";
 import { registerExtendedCollectionTools } from "./core/extended-collection-tools.js";
 import { registerMotionTools } from "./core/motion-tools.js";
 import { registerCodeLayerTools } from "./core/code-layer-tools.js";
@@ -915,6 +916,7 @@ export class FigmaConsoleMCPv3 extends McpAgent {
 		registerQueryTool(this.toolServer as any, getCloudDesktopConnector);
 		registerRunJobTool(this.toolServer as any, { getDesktopConnector: getCloudDesktopConnector });
 		registerBindTool(this.toolServer as any, getCloudDesktopConnector);
+		registerBatchEditTools(this.toolServer as any, getCloudDesktopConnector);
 		registerExtendedCollectionTools(this.toolServer as any, getCloudDesktopConnector);
 
 		registerMotionTools(this.toolServer, getCloudDesktopConnector);
@@ -1438,6 +1440,7 @@ export default {
 			registerQueryTool(statelessServer as any, getCloudDesktopConnector);
 			registerRunJobTool(statelessServer as any, { getDesktopConnector: getCloudDesktopConnector });
 			registerBindTool(statelessServer as any, getCloudDesktopConnector);
+			registerBatchEditTools(statelessServer as any, getCloudDesktopConnector);
 			registerExtendedCollectionTools(statelessServer as any, getCloudDesktopConnector);
 
 			registerMotionTools(statelessServer as unknown as ToolServer, getCloudDesktopConnector);

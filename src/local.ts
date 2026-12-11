@@ -99,6 +99,7 @@ import { registerPrototypeTools } from "./core/prototype-tools.js";
 import { registerQueryTool } from "./core/query-tools.js";
 import { registerRunJobTool } from "./core/run-job-tools.js";
 import { registerBindTool } from "./core/bind-tools.js";
+import { registerBatchEditTools } from "./core/batch-edit-tools.js";
 import { writeFile as bpWriteFile } from "node:fs/promises";
 import { registerAnalyticsTools } from "./core/analytics-tools.js";
 import { registerExtendedCollectionTools } from "./core/extended-collection-tools.js";
@@ -3388,6 +3389,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 		registerQueryTool(server, () => this.getDesktopConnector());
 		registerRunJobTool(server, { getDesktopConnector: () => this.getDesktopConnector(), writeFile: (p, d) => bpWriteFile(p, d, "utf8") });
 		registerBindTool(server, () => this.getDesktopConnector());
+		registerBatchEditTools(server, () => this.getDesktopConnector());
 		registerExtendedCollectionTools(server, () => this.getDesktopConnector());
 		registerAnalyticsTools(server, { getFigmaAPI: () => this.getFigmaAPI(), getCurrentUrl: () => this.getCurrentFileUrl() });
 

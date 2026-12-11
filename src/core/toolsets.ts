@@ -70,7 +70,7 @@ export const APP_LAUNCHER_TOOLS = ["figma_browse_tokens", "figma_audit_design_sy
 export const TOOLSETS: Record<string, Toolset> = {
 	bulk: {
 		description: "bulk work across a big file without freezing Figma: run one script per page/section/frame with resume (figma_run_job), bind many layers to variables and styles by name (figma_bind)",
-		tools: ["figma_run_job", "figma_bind"],
+		tools: ["figma_run_job", "figma_bind", "figma_rename_bulk", "figma_set_layout_batch", "figma_clone_frame"],
 	},
 	inspect: {
 		description: "file data, component dev specs and CSS, styles, library components/variables, where an asset is used",
