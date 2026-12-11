@@ -43,6 +43,8 @@ export type ContainerMode = "auto" | "section" | "frame" | "none";
 export interface ImageInputArg {
 	data?: string;
 	path?: string;
+	/** Downloaded by the server and turned into data before validation (./image-url). */
+	url?: string;
 	name?: string;
 	nodeIds?: string[];
 }

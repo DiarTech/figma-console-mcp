@@ -19,6 +19,7 @@ import { z } from "zod";
 import { createChildLogger } from "./logger.js";
 import { runAsTaskIfSupported } from "./tasks.js";
 import { decodeBase64 } from "./assets/export-plan.js";
+import { resolveImageUrls } from "./assets/image-url.js";
 import type { AssetToolsOptions } from "./assets/fs-types.js";
 import {
 	HEAD_B64_CHARS,
@@ -73,7 +74,7 @@ import { naturalCompare, newRunId } from "./assets/svg-naming.js";
 const logger = createChildLogger({ component: "image-import-tools" });
 
 export const IMPORT_IMAGE_DESCRIPTION =
-	'Import raster images (PNG, JPEG, GIF) into Figma: as new layers with an image fill, or as the fill of existing layers (nodeIds). Pass base64 data (a data: URL is fine) or, in Local Mode, file paths or a whole folder. New layers are rectangles (nodeType "frame" for frames) at the image\'s pixel size (an @2x/@3x file name, or density, places it at 1x), or fitted to width/height; several images are laid out in a grid frame. scaleMode (FILL, FIT, CROP, TILE) sets how the image sits in its layer, as in Figma\'s fill panel. Up to 8 MB and 4096 px per side per image; WebP, HEIC and SVG aren\'t accepted (use figma_import_svg for SVG). Images Figma can\'t read are reported and the rest still import. dryRun checks everything without changing Figma. Check the result with figma_capture_screenshot.';
+	'Import raster images (PNG, JPEG, GIF) into Figma: as new layers with an image fill, or as the fill of existing layers (nodeIds). Pass an http(s) url (the server downloads it, no base64 needed), base64 data (a data: URL is fine) or, in Local Mode, file paths or a whole folder. New layers are rectangles (nodeType "frame" for frames) at the image\'s pixel size (an @2x/@3x file name, or density, places it at 1x), or fitted to width/height; several images are laid out in a grid frame. scaleMode (FILL, FIT, CROP, TILE) sets how the image sits in its layer, as in Figma\'s fill panel. Up to 8 MB and 4096 px per side per image; WebP, HEIC and SVG aren\'t accepted (use figma_import_svg for SVG). Images Figma can\'t read are reported and the rest still import. dryRun checks everything without changing Figma. Check the result with figma_capture_screenshot.';
 
 const NODE_ID = z.string().min(1).max(500);
 
@@ -85,6 +86,11 @@ const IMAGE_INPUT = z.object({
 		.optional()
 		.describe("Base64 PNG, JPEG or GIF bytes; a data:image/...;base64, URL is fine. Up to 8 MB per image."),
 	path: z.string().max(4096).optional().describe("Local Mode only: absolute path of a .png, .jpg, .jpeg or .gif file."),
+	url: z
+		.string()
+		.max(4096)
+		.optional()
+		.describe("http(s) address of a PNG, JPEG or GIF image. The server downloads it (30 s, 8 MB limit); prefer this over passing base64."),
 	name: z.string().max(200).optional().describe("Layer name. Default: the file name without extension, else 'Image'."),
 	nodeIds: z
 		.array(NODE_ID)
@@ -95,7 +101,7 @@ const IMAGE_INPUT = z.object({
 });
 
 export const IMPORT_IMAGE_SCHEMA = z.object({
-	images: z.array(IMAGE_INPUT).max(MAX_IMAGES_PER_CALL).optional().describe("Images, each as base64 data or (Local Mode) a file path. 32 MB of base64 in total per call."),
+	images: z.array(IMAGE_INPUT).max(MAX_IMAGES_PER_CALL).optional().describe("Images, each as a url, base64 data or (Local Mode) a file path. 32 MB of base64 in total per call."),
 	directory: z.string().max(4096).optional().describe("Local Mode only: absolute path of a folder; imports its .png, .jpg, .jpeg and .gif files."),
 	recursive: z.boolean().optional().describe("Include subfolders of directory (up to 6 levels). Default false."),
 	offset: z.number().int().min(0).optional().describe("Paging through a big folder: start at this file index (remaining.nextOffset from the previous call). Default 0."),
@@ -307,7 +313,9 @@ interface HandlerDeps {
 
 export async function handleImportImage(deps: HandlerDeps, rawArgs: ImportImageArgs, ctx: unknown): Promise<unknown> {
 	const { options } = deps;
-	const n = normalizeImageArgs(rawArgs ?? {});
+	const fetched = await resolveImageUrls(rawArgs ?? {}, fetch, options.download);
+	if (fetched.error) return errorResult(fetched.error, fetched.hint);
+	const n = normalizeImageArgs(fetched.args);
 	const remote = options.isRemoteMode ?? !options.fs;
 	const v = validateImageArgs(n, { hasFs: !!options.fs, remote });
 	if (v.error) return errorResult(v.error, v.hint);

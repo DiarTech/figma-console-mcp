@@ -94,6 +94,12 @@ import { registerSlidesTools } from "./core/slides-tools.js";
 import { registerSlotTools } from "./core/slot-tools.js";
 import { registerDevResourceTools } from "./core/dev-resource-tools.js";
 import { registerUsageTools } from "./core/usage-tools.js";
+import { registerReplaceTextTool } from "./core/text-replace-tools.js";
+import { registerPrototypeTools } from "./core/prototype-tools.js";
+import { registerQueryTool } from "./core/query-tools.js";
+import { registerRunJobTool } from "./core/run-job-tools.js";
+import { registerBindTool } from "./core/bind-tools.js";
+import { writeFile as bpWriteFile } from "node:fs/promises";
 import { registerAnalyticsTools } from "./core/analytics-tools.js";
 import { registerExtendedCollectionTools } from "./core/extended-collection-tools.js";
 import { registerMotionTools } from "./core/motion-tools.js";
@@ -102,6 +108,7 @@ import { registerShaderTools } from "./core/shader-tools.js";
 import { registerLayoutTools } from "./core/layout-tools.js";
 import { registerAssetTools } from "./core/asset-tools.js";
 import { createNodeAssetFs } from "./core/assets/node-fs.js";
+import { createProxyDownloader } from "./core/assets/proxy-download.js";
 import { registerHtmlImportTools } from "./core/html-import-tools.js";
 import { createLocalCaptureBackend, closeAllLocalCaptures } from "./core/html-import/local/local-backend.js";
 import { createAttachCaptureBackend } from "./core/html-import/local/attach-backend.js";
@@ -3376,6 +3383,11 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 		registerSlotTools(server, () => this.getDesktopConnector());
 		registerDevResourceTools(server, () => this.getDesktopConnector());
 		registerUsageTools(server, () => this.getDesktopConnector());
+		registerReplaceTextTool(server, () => this.getDesktopConnector());
+		registerPrototypeTools(server, () => this.getDesktopConnector());
+		registerQueryTool(server, () => this.getDesktopConnector());
+		registerRunJobTool(server, { getDesktopConnector: () => this.getDesktopConnector(), writeFile: (p, d) => bpWriteFile(p, d, "utf8") });
+		registerBindTool(server, () => this.getDesktopConnector());
 		registerExtendedCollectionTools(server, () => this.getDesktopConnector());
 		registerAnalyticsTools(server, { getFigmaAPI: () => this.getFigmaAPI(), getCurrentUrl: () => this.getCurrentFileUrl() });
 
@@ -3414,6 +3426,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 		// output "urls" uses REST and needs FIGMA_ACCESS_TOKEN.
 		registerAssetTools(server, () => this.getDesktopConnector(), {
 			fs: createNodeAssetFs(),
+			download: createProxyDownloader(),
 			getFigmaAPI: () => this.getFigmaAPI(),
 		});
 

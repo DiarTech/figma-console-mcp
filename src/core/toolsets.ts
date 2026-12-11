@@ -44,6 +44,10 @@ export const CORE_TOOLS = [
 	"figma_set_fills",
 	"figma_set_strokes",
 	"figma_set_text",
+	"figma_replace_text",
+	"figma_connect_prototype",
+	"figma_get_prototype",
+	"figma_query",
 	"figma_bind_tokens",
 	"figma_get_variables",
 	"figma_get_text_styles",
@@ -64,6 +68,10 @@ export const APP_TOOLS = ["ds_dashboard_refresh", "token_browser_refresh", "toke
 export const APP_LAUNCHER_TOOLS = ["figma_browse_tokens", "figma_audit_design_system"];
 
 export const TOOLSETS: Record<string, Toolset> = {
+	bulk: {
+		description: "bulk work across a big file without freezing Figma: run one script per page/section/frame with resume (figma_run_job), bind many layers to variables and styles by name (figma_bind)",
+		tools: ["figma_run_job", "figma_bind"],
+	},
 	inspect: {
 		description: "file data, component dev specs and CSS, styles, library components/variables, where an asset is used",
 		tools: [

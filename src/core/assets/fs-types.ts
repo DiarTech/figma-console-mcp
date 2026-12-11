@@ -75,6 +75,11 @@ export interface AssetToolsOptions {
 	/** Local Mode filesystem; absent in Cloud Mode. */
 	fs?: AssetFs;
 	/**
+	 * Local Mode: how images[].url is downloaded when a proxy is configured
+	 * (see ./proxy-download). Absent: the built-in fetch.
+	 */
+	download?: (url: string) => Promise<Uint8Array>;
+	/**
 	 * REST access for figma_export_assets output "urls" (unused by the import
 	 * tool, which never calls REST). Local passes () => this.getFigmaAPI(), which
 	 * throws without FIGMA_ACCESS_TOKEN; Cloud passes its session API.
