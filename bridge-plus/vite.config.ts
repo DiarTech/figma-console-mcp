@@ -7,12 +7,12 @@ import { defineConfig } from "vite";
 export default defineConfig({
 	plugins: [preact()],
 	build: {
-		outDir: resolve(__dirname, ".build"),
+		outDir: resolve(import.meta.dirname, ".build"),
 		emptyOutDir: true,
 		cssCodeSplit: false,
 		assetsInlineLimit: 100_000_000,
 		lib: {
-			entry: resolve(__dirname, "src/main.tsx"),
+			entry: resolve(import.meta.dirname, "src/main.tsx"),
 			name: "BridgePlus",
 			formats: ["iife"],
 			fileName: () => "bridge-plus.js",
