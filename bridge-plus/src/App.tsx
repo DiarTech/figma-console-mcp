@@ -32,12 +32,12 @@ function Bar() {
 			<span class={`bp-dot ${status.state}`} aria-hidden="true" />
 			<span class="bp-bar-text" role="status">
 				{label}
-				{status.state === "active" && connections > 1 && <small>×{connections}</small>}
+				{status.state === "active" && connections > 1 && <small>×{t.num(connections)}</small>}
 			</span>
 			{busy ? (
 				<span class="bp-badge busy">{t.figmaBusy}</span>
 			) : (
-				running > 0 && <span class="bp-badge">{running}</span>
+				running > 0 && <span class="bp-badge">{t.num(running)}</span>
 			)}
 			<button
 				type="button"
@@ -72,7 +72,7 @@ function Tabs() {
 			{tabs.map((x) => (
 				<button type="button" role="tab" key={x.id} aria-selected={tab === x.id} class="bp-tab" onClick={() => updateSettings({ tab: x.id })}>
 					{x.label}
-					{x.count !== undefined && <span class={`bp-count${x.alert ? " alert" : ""}`}>{x.count}</span>}
+					{x.count !== undefined && <span class={`bp-count${x.alert ? " alert" : ""}`}>{t.num(x.count)}</span>}
 				</button>
 			))}
 		</div>

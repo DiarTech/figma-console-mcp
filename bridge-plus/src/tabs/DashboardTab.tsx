@@ -132,7 +132,7 @@ export function DashboardTab() {
 				stats && (
 					<section class="bp-section">
 						<p class="bp-hint">
-							{t.scannedAt(formatTime(stats.at))} · {stats.data.scope === "page" ? stats.data.pageName : t.scopeFile}
+							{t.scannedAt(t.num(formatTime(stats.at)))} · {stats.data.scope === "page" ? stats.data.pageName : t.scopeFile}
 						</p>
 						<div class="bp-stats">
 							{tiles.map(([label, value, warn]) => (

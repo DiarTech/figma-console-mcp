@@ -1,6 +1,11 @@
 export type Lang = "en" | "fa";
 
+const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+/** Latin digits to Persian, and . to the Persian decimal separator between digits. */
+export const faDigits = (s: string | number) => String(s).replace(/(\d)\.(\d)/g, "$1٫$2").replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
+
 const en = {
+	num: (n: string | number) => String(n),
 	appName: "Bridge Plus",
 	expand: "Open panel",
 	collapse: "Collapse",
@@ -96,6 +101,7 @@ const en = {
 };
 
 const fa: typeof en = {
+	num: faDigits,
 	appName: "Bridge Plus",
 	expand: "باز کردن پنل",
 	collapse: "جمع کردن",
@@ -127,8 +133,8 @@ const fa: typeof en = {
 	connect: "اتصال",
 
 	figmaBusy: "فیگما مشغول است",
-	figmaBusyFor: (cmd: string, s: number) => `${cmd} از ${s} ثانیه پیش در حال اجراست. فیگما اسکریپتِ در حال اجرا را متوقف نمی‌کند؛ وقتی تمام شود جواب می‌دهد.`,
-	figmaSilent: (s: number) => `فیگما ${s} ثانیه است جواب نداده. احتمالاً یک اسکریپت یا فایل سنگین مشغولش کرده.`,
+	figmaBusyFor: (cmd: string, s: number) => `${cmd} از ${faDigits(s)} ثانیه پیش در حال اجراست. فیگما اسکریپتِ در حال اجرا را متوقف نمی‌کند؛ وقتی تمام شود جواب می‌دهد.`,
+	figmaSilent: (s: number) => `فیگما ${faDigits(s)} ثانیه است جواب نداده. احتمالاً یک اسکریپت یا فایل سنگین مشغولش کرده.`,
 	figmaResponsive: "فیگما پاسخ می‌دهد",
 	running: "در حال اجرا",
 	nothingRunning: "چیزی در حال اجرا نیست.",
@@ -142,8 +148,8 @@ const fa: typeof en = {
 	confirmClose: "پلاگین الان بسته شود؟ باید دوباره از Plugins ← Development بازش کنید.",
 	cancel: "انصراف",
 	closeNow: "ببند",
-	seconds: (s: number) => `${s} ثانیه`,
-	ms: (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} ثانیه` : `${ms} میلی‌ثانیه`),
+	seconds: (s: number) => `${faDigits(s)} ثانیه`,
+	ms: (ms: number) => (ms >= 1000 ? `${faDigits((ms / 1000).toFixed(1))} ثانیه` : `${faDigits(ms)} میلی‌ثانیه`),
 	failed: "ناموفق",
 	slow: "کند",
 

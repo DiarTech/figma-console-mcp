@@ -59,7 +59,7 @@ export function ProcessesTab() {
 					<div class="bp-list">
 						{history.map((h) => (
 							<div class="bp-item" key={h.id} title={h.error ?? h.summary}>
-								<span class="bp-log-time">{formatTime(h.startedAt)}</span>
+								<span class="bp-log-time">{t.num(formatTime(h.startedAt))}</span>
 								<span class="bp-item-main">
 									{h.summary}
 									{h.error && <span class="bp-item-meta"> — {h.error}</span>}

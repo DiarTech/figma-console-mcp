@@ -44,7 +44,7 @@ export function ActivityTab() {
 				<input class="bp-input" style={{ flex: 1, minWidth: "80px" }} placeholder={t.searchLog} aria-label={t.searchLog} value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
 			</div>
 			<div class="bp-row">
-				<span class="bp-hint">{shown.length.toLocaleString()}</span>
+				<span class="bp-hint">{t.num(shown.length)}</span>
 				<span class="bp-spacer" />
 				<button type="button" class="bp-btn" disabled={!shown.length} onClick={copy}>
 					{copied ? t.copied : t.copyJson}
@@ -59,7 +59,7 @@ export function ActivityTab() {
 				<div class="bp-log" role="log">
 					{shown.map((e) => (
 						<div key={e.id} class={`bp-log-line ${e.level} ${e.kind}`}>
-							<span class="bp-log-time">{formatTime(e.ts)}</span>
+							<span class="bp-log-time">{t.num(formatTime(e.ts))}</span>
 							<span class="bp-log-text">{e.text}</span>
 							{e.ms !== undefined && <span class="bp-log-ms">{t.ms(e.ms)}</span>}
 						</div>
